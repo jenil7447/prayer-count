@@ -228,21 +228,47 @@ class HomeScreen extends StatelessWidget {
   }
 
   void _showTargetDialog(BuildContext context) {
-    final textController = TextEditingController(text: controller.target.value.toString());
+    final textController = TextEditingController(
+      text: controller.target.value.toString(),
+    );
+
+    final formKey = GlobalKey<FormState>();
+
     Get.defaultDialog(
       title: 'Set Target Count',
-      content: TextField(
-        controller: textController,
-        keyboardType: TextInputType.number,
-        decoration: const InputDecoration(labelText: 'Target (e.g., 108)'),
+      content: Form(
+        key: formKey,
+        child: TextFormField(
+          controller: textController,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(
+            labelText: 'Target',
+            hintText: 'e.g., 108',
+
+          ),
+          validator: (value) {
+            final target = int.tryParse(value ?? '');
+
+            if (target == null) {
+              return 'Please enter a valid number';
+            }
+
+            if (target < 1 || target > 10000) {
+              return 'Target must be between 1 and 10,000';
+            }
+
+            return null;
+          },
+        ),
       ),
       textConfirm: 'Save',
       onConfirm: () {
-        int? value = int.tryParse(textController.text);
-        if (value != null && value > 0) {
+        if (formKey.currentState!.validate()) {
+          final value = int.parse(textController.text);
+
           controller.setTarget(value);
+          Get.back();
         }
-        Get.back();
       },
     );
   }

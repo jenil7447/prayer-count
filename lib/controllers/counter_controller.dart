@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:vibration/vibration.dart';
@@ -8,7 +9,7 @@ import 'package:intl/intl.dart';
 import '../models/chant_session.dart';
 import '../models/daily_log.dart';
 
-class CounterController extends GetxController {
+class CounterController extends GetxController with WidgetsBindingObserver {
   // ============================================================
   // REACTIVE STATE
   // ============================================================
@@ -50,8 +51,16 @@ class CounterController extends GetxController {
   void onInit() {
     super.onInit();
 
+    WidgetsBinding.instance.addObserver(this);
     _initHive();
     _initVibration();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      updateStreak();
+    }
   }
 
   // ============================================================
@@ -285,7 +294,7 @@ class CounterController extends GetxController {
       // ----------------------------------------------------------
 
       if (wasZero) {
-        _updateStreakAfterFirstChant();
+        updateStreak();
       }
 
       return;
@@ -311,51 +320,7 @@ class CounterController extends GetxController {
 
     // This is the first chant of the day,
     // so streak needs to be updated.
-    _updateStreakAfterFirstChant();
-  }
-
-  // ============================================================
-  // UPDATE STREAK AFTER FIRST CHANT OF THE DAY
-  // ============================================================
-
-  void _updateStreakAfterFirstChant() {
-    final today = DateTime.now();
-
-    final yesterday = today.subtract(
-      const Duration(days: 1),
-    );
-
-    final yesterdayKey =
-    DateFormat('yyyy-MM-dd').format(
-      yesterday,
-    );
-
-    final yesterdayLog =
-    dailyBox.get(yesterdayKey);
-
-    // ------------------------------------------------------------
-    // If yesterday had chanting:
-    //
-    //     yesterday = active
-    //     today = active
-    //
-    // Extend the streak.
-    // ------------------------------------------------------------
-
-    if (yesterdayLog != null &&
-        yesterdayLog.count > 0) {
-      streak.value++;
-    }
-
-    // ------------------------------------------------------------
-    // If yesterday didn't have chanting:
-    //
-    //     today starts a new streak.
-    // ------------------------------------------------------------
-
-    else {
-      streak.value = 1;
-    }
+    updateStreak();
   }
 
   // ============================================================
@@ -363,47 +328,36 @@ class CounterController extends GetxController {
   // ============================================================
 
   void updateStreak() {
-    int currentStreak = 0;
-
-    DateTime date = DateTime.now();
-
-    // ------------------------------------------------------------
-    // Update today's count
-    // ------------------------------------------------------------
-
-    final todayKey =
-    DateFormat('yyyy-MM-dd').format(date);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final todayKey = DateFormat('yyyy-MM-dd').format(today);
 
     final todayLog = dailyBox.get(todayKey);
+    final int currentTodayCount = todayLog?.count ?? 0;
 
-    todayCount.value = todayLog?.count ?? 0;
+    todayCount.value = currentTodayCount;
 
     // ------------------------------------------------------------
-    // Calculate streak
-    //
-    // Start from today and move backwards until we find
-    // a day where the user didn't chant.
+    // Calculate streak:
+    // - If user has chanted today, include today in the streak.
+    // - If user has NOT chanted today yet, the day is still ongoing.
+    //   Their streak from yesterday remains preserved!
+    // - If yesterday was also inactive, then streak is broken (0).
     // ------------------------------------------------------------
+    DateTime checkDate = (currentTodayCount > 0)
+        ? today
+        : DateTime(today.year, today.month, today.day - 1);
+
+    int currentStreak = 0;
 
     while (true) {
-      final key =
-      DateFormat('yyyy-MM-dd').format(date);
-
+      final key = DateFormat('yyyy-MM-dd').format(checkDate);
       final log = dailyBox.get(key);
 
-      // If the day exists and the user chanted,
-      // this day belongs to the streak.
       if (log != null && log.count > 0) {
         currentStreak++;
-
-        // Move to previous day.
-        date = date.subtract(
-          const Duration(days: 1),
-        );
-      }
-
-      // First inactive day → streak ends.
-      else {
+        checkDate = DateTime(checkDate.year, checkDate.month, checkDate.day - 1);
+      } else {
         break;
       }
     }
@@ -417,6 +371,7 @@ class CounterController extends GetxController {
 
   @override
   void onClose() {
+    WidgetsBinding.instance.removeObserver(this);
     _audioPlayer.dispose();
 
     // Make sure wake lock is disabled when
