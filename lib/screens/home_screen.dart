@@ -6,6 +6,7 @@ import 'saved_sessions_screen.dart';
 import 'calendar_screen.dart';
 import 'theme_screen.dart';
 import '../widgets/mala_counter.dart';
+import 'privacy_policy_screen.dart';
 class HomeScreen extends StatelessWidget {
   final CounterController controller = Get.put(CounterController());
   final ThemeController themeController = Get.put(ThemeController());
@@ -76,6 +77,14 @@ class HomeScreen extends StatelessWidget {
                     icon: Icon(controller.isWakeLockEnabled.value ? Icons.screen_lock_rotation : Icons.screen_rotation),
                     color: controller.isWakeLockEnabled.value ? themeColor : Colors.grey,
                     onPressed: controller.toggleWakeLock,
+                  ),
+                  IconButton(
+                    tooltip: 'Privacy Policy',
+                    icon: const Icon(Icons.privacy_tip_outlined),
+                    color: themeColor,
+                    onPressed: () {
+                      Get.to(() => const PrivacyPolicyScreen());
+                    },
                   ),
                 ],
               ),
@@ -207,7 +216,18 @@ class HomeScreen extends StatelessWidget {
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                      onPressed: () => _showSaveDialog(context),
+                      onPressed: () {
+                        if (controller.count.value == 0) {
+                          Get.snackbar(
+                            'No Prayers Counted',
+                            'Please count at least one prayer before saving a session.',
+                            snackPosition: SnackPosition.BOTTOM,
+                          );
+                          return;
+                        }
+
+                        _showSaveDialog(context);
+                      },
                     ),
                   ),
                 ],
@@ -274,6 +294,15 @@ class HomeScreen extends StatelessWidget {
   }
 
   void _showSaveDialog(BuildContext context) {
+    if (controller.count.value == 0) {
+      Get.snackbar(
+        'No Prayers Counted',
+        'Please count at least one prayer before saving a session.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+      return;
+    }
+
     final textController = TextEditingController();
     Get.defaultDialog(
       title: 'Save Chant Session',

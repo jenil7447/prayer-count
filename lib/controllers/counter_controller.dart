@@ -15,9 +15,9 @@ class CounterController extends GetxController with WidgetsBindingObserver {
   // ============================================================
 
   var count = 0.obs;
-  var target = 108.obs;
+  var target = 18.obs;
 
-  var isAudioEnabled = true.obs;
+    var isAudioEnabled = true.obs;
   var isVibrationEnabled = true.obs;
   var isWakeLockEnabled = false.obs;
 
@@ -62,6 +62,10 @@ class CounterController extends GetxController with WidgetsBindingObserver {
       updateStreak();
     }
   }
+  // onInit()   - > Registers the controller
+  //    ->   The app is backgrounded and later returns For example, the user opens the app again
+  //didChangeAppLifecycleState(resumed)   -->   Flutter notifies the registered observer
+  //updateStreak()   -> Recalculates today's count and the streak
 
   // ============================================================
   // HIVE INITIALIZATION
@@ -75,7 +79,7 @@ class CounterController extends GetxController with WidgetsBindingObserver {
     // Load saved settings
     target.value = settingsBox.get(
       'target',
-      defaultValue: 108,
+      defaultValue: 18,
     );
 
     isAudioEnabled.value = settingsBox.get(
